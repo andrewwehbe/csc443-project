@@ -163,7 +163,9 @@ npm run dev    # http://localhost:3000, restarts when a file changes
 npm test       # the API tests, on a throwaway in-memory MongoDB
 ```
 
-Render deploys the API from `render.yaml` (Render > New > Blueprint); `MONGODB_URI` is pasted in Render's dashboard.
+Render deploys the API from `render.yaml` (Render > New > Blueprint); `MONGODB_URI` is pasted in Render's dashboard. Every merge into `main` redeploys it. The Atlas cluster and the Render service are both in Frankfurt (AWS `eu-central-1`).
+
+If `npm run seed` or `npm run dev` stops with `querySrv EBADRESP` or `querySrv ECONNREFUSED`, the router's DNS cannot answer the SRV lookup that `mongodb+srv://` needs. Switch the computer's DNS to 8.8.8.8 or 1.1.1.1, or ask a teammate for the connection string's `mongodb://` (non-SRV) form in Atlas > Connect > Drivers.
 
 ## How we work with Git
 
@@ -187,7 +189,9 @@ git push -u origin rooms-list
 
 Phase 2 puts an Express API with MongoDB Atlas (through Mongoose) under the same front end. It lives in `server/`.
 
-**Base URL:** `https://<render-service>.onrender.com` (added here once the Render service is live). Locally: `http://localhost:3000`.
+**Base URL:** https://ghurfa-api.onrender.com (Render, free plan, Frankfurt). Try https://ghurfa-api.onrender.com/api/bookings. Locally: `http://localhost:3000`.
+
+The free plan sleeps after 15 minutes without requests, so the first request after a pause takes about 50 seconds. Open `/api/health` once before a demo.
 
 Every answer is JSON. An error is `{ "error": "a sentence the screen can show", "problems": [{ "rule", "message" }] }`; `problems` is there when a field or a house rule failed, with the same `rule` names as `checkHouseRules` on the front end (`overlap`, `max-length`, `one-per-day`, `out-of-service`, or `field` with a `field` name).
 
