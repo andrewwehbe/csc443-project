@@ -5,6 +5,7 @@ services:
     name: ghurfa-api
     runtime: node
     plan: free
+    region: frankfurt        # same AWS region as the Atlas cluster (eu-central-1), closest to Beirut
     # No rootDir on purpose: the API imports the house rules from src/lib/bookingRules.js,
     # so it needs the whole repository, not only server/.
     buildCommand: npm ci --omit=dev --prefix server   # skips the test-only in-memory MongoDB
