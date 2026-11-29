@@ -56,6 +56,15 @@ export function clearSession() {
   }
 }
 
+// Fired when the API refuses the saved token (expired or invalid). Returns a function that stops listening,
+// so it fits straight into useEffect.
+const SIGNED_OUT_EVENT = 'ghurfa:signed-out';
+
+export function onSignedOut(callback) {
+  globalThis.addEventListener?.(SIGNED_OUT_EVENT, callback);
+  return () => globalThis.removeEventListener?.(SIGNED_OUT_EVENT, callback);
+}
+
 // ---- Requests ----
 
 // The free Render plan sleeps after 15 idle minutes and takes about 50 seconds to wake, so the wait is long.
@@ -83,8 +92,13 @@ export async function api(path, { method = 'GET', body, signal } = {}) {
   const data = await res.json().catch(() => null);
   if (res.ok) return data;
 
-  // A token the server refuses (expired, or signed with another secret) is useless: forget it.
-  if (res.status === 401) clearSession();
+  // A token the server refuses (expired, or signed with another secret) is useless: forget it, and tell
+  // the app so it can show the signed-out view. App listens with:
+  //   useEffect(() => onSignedOut(() => setCurrentUser(null)), []);
+  if (res.status === 401 && token) {
+    clearSession();
+    globalThis.dispatchEvent?.(new Event(SIGNED_OUT_EVENT));
+  }
   throw new ApiError(res.status, data?.error ?? `The server answered ${res.status}.`, data?.problems ?? []);
 }
 

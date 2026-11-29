@@ -1,6 +1,6 @@
 import { beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { API_URL, ApiError, api, clearSession, getSession, saveSession, toProblems } from './api.js';
+import { API_URL, ApiError, api, clearSession, getSession, onSignedOut, saveSession, toProblems } from './api.js';
 
 // A pretend browser: localStorage in memory, and fetch answered by `reply`, recording each request.
 const store = new Map();
@@ -53,11 +53,24 @@ test('an error answer becomes an ApiError with the server sentence and the house
   assert.deepEqual(toProblems(err), problems);
 });
 
-test('a 401 forgets the saved session', async () => {
+test('a 401 on a saved token forgets the session and tells the app (onSignedOut)', async () => {
+  const target = new EventTarget();
+  globalThis.addEventListener = target.addEventListener.bind(target);
+  globalThis.removeEventListener = target.removeEventListener.bind(target);
+  globalThis.dispatchEvent = target.dispatchEvent.bind(target);
+  let signedOut = 0;
+  const stop = onSignedOut(() => signedOut++);
+
   saveSession({ token: 'old', user: { id: 'u1' } });
   reply = () => answer(401, { error: 'Your session has expired. Sign in again.' });
   await assert.rejects(api('/api/bookings', { method: 'POST', body: {} }), { status: 401 });
   assert.equal(getSession(), null);
+  assert.equal(signedOut, 1);
+
+  // signed out already: a 401 ("Sign in first.") does not fire again
+  await assert.rejects(api('/api/bookings', { method: 'POST', body: {} }), { status: 401 });
+  assert.equal(signedOut, 1);
+  stop();
 });
 
 test('no connection: status 0 and a sentence the screen can show', async () => {
