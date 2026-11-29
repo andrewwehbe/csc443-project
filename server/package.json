@@ -1,0 +1,27 @@
+{
+  "name": "ghurfa-api",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Ghurfa Study Room Booking API (CSC443 Phase 2): Express + MongoDB Atlas with Mongoose",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "node --watch --env-file-if-exists=.env src/index.js",
+    "seed": "node --env-file-if-exists=.env src/seed.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "bcryptjs": "^3.0.3",
+    "cors": "^2.8.6",
+    "express": "^5.3.0",
+    "jsonwebtoken": "^9.0.3",
+    "mongoose": "^9.13.1",
+    "morgan": "^1.12.1"
+  },
+  "devDependencies": {
+    "mongodb-memory-server": "^11.4.0"
+  }
+}

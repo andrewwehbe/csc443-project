@@ -12,14 +12,15 @@ export function overlaps(a, b) {
 // Checks a booking against the three house rules of Topic 02.
 //   draft    = { id?, roomId, userId, start, end }  (id is set when editing, so a booking never clashes with itself)
 //   bookings = every booking in the app
+//   room     = the booked room; the front end looks it up in its data, the API passes the one it loaded from MongoDB
 // Returns a list of problems, each { rule, message }. An empty list means the booking is allowed.
-export function checkHouseRules(draft, bookings, now = new Date()) {
+// The API (server/src/routes/bookings.js) runs this same function, so the rules live in one place.
+export function checkHouseRules(draft, bookings, now = new Date(), room = findRoom(draft.roomId)) {
   const problems = [];
   // Cancelled and completed bookings never block anyone.
   const others = bookings.filter((b) => b.id !== draft.id && b.status === 'confirmed');
 
   // Before the three rules: a room that is out of service accepts no booking at all.
-  const room = findRoom(draft.roomId);
   if (room?.status === 'out-of-service') {
     problems.push({
       rule: 'out-of-service',

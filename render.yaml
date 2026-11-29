@@ -1,0 +1,21 @@
+# Render Blueprint for the API (Render > New > Blueprint > this repository).
+# The front end stays on GitHub Pages; this file only describes the back end.
+services:
+  - type: web
+    name: ghurfa-api
+    runtime: node
+    plan: free
+    # No rootDir on purpose: the API imports the house rules from src/lib/bookingRules.js,
+    # so it needs the whole repository, not only server/.
+    buildCommand: npm ci --omit=dev --prefix server   # skips the test-only in-memory MongoDB
+    startCommand: npm start --prefix server
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: MONGODB_URI
+        sync: false            # pasted in the Render dashboard, never committed
+      - key: JWT_SECRET
+        generateValue: true    # Render makes a random one
+      - key: CLIENT_ORIGIN
+        value: https://andrewwehbe.github.io,http://localhost:5173

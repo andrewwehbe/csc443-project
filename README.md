@@ -70,7 +70,7 @@ Each member owns two surfaces (a surface is a screen with its own route). We fol
 | --- | --- | --- |
 | Njteh Balian | 01 Today (`/`), 02 Availability (`/availability`) | `src/pages/HomePage.jsx`, `src/lib/today.js` and its test, `src/pages/AvailabilityPage.jsx`, `src/lib/availabilityFilters.js` and its test |
 | Elio El Koussa | 03 Room detail (`/rooms/:roomId`), 04 The floor (`/rooms`) | `src/pages/RoomPage.jsx`, `src/lib/roomDetail.js` and its test, `src/pages/FloorPage.jsx`, `src/lib/floor.js` and its test. Also the shared day timeline and room status words (see Shared code) |
-| Andrew Wehbe | 05 Book a room (`/bookings/new`, and `/bookings/:bookingId/edit` to change a saved booking), 06 My bookings (`/my-bookings`) | `src/pages/NewBookingPage.jsx`, `src/pages/EditBookingPage.jsx`, `src/pages/MyBookingsPage.jsx`, `src/components/BookingForm.jsx`, `src/components/Field.jsx`, `src/lib/bookingForm.js` and its test, `src/lib/buttons.js`, `src/hooks/useUnsavedChangesWarning.js` |
+| Andrew Wehbe | 05 Book a room (`/bookings/new`, and `/bookings/:bookingId/edit` to change a saved booking), 06 My bookings (`/my-bookings`). Phase 2: the API server and the bookings API | `src/pages/NewBookingPage.jsx`, `src/pages/EditBookingPage.jsx`, `src/pages/MyBookingsPage.jsx`, `src/components/BookingForm.jsx`, `src/components/Field.jsx`, `src/lib/bookingForm.js` and its test, `src/lib/buttons.js`, `src/hooks/useUnsavedChangesWarning.js`. Phase 2: `server/src/app.js`, `server/src/index.js`, `server/src/middleware/errors.js`, `server/src/middleware/auth.js`, `server/src/models/` (Booking, Room, User), `server/src/routes/bookings.js`, `server/src/seed.js`, `server/test/bookings.test.js`, `render.yaml` |
 | Marc Hebbo | 07 History (`/my-bookings/history`), 08 Sign in and register (`/sign-in`, `/register`) | `src/pages/HistoryPage.jsx`, `src/pages/SignInPage.jsx`, `src/pages/RegisterPage.jsx`, `src/components/AuthStage.jsx` |
 
 Shared files: `src/main.jsx` (router), `src/App.jsx` (routes), `src/components/Layout.jsx` (the Ghurfa header and footer around every screen; as in the pack, Today and Book a room light the Availability link, History lights My bookings, and below `md` the links hide). Andrew also wrote the shared code listed below.
@@ -125,7 +125,7 @@ Everything below is used by several surfaces. Change it only after telling the t
 
 ## Tests
 
-`npm test` runs every `*.test.js` file with Node's built-in test runner:
+`npm test` runs every `src/**/*.test.js` file with Node's built-in test runner (`npm run test:server` runs the API tests in `server/test/`):
 
 - `src/lib/bookingRules.test.js`: overlaps (touching ends allowed, one minute refused), the 2-hour limit, one booking per day, an out-of-service room, editing a booking without clashing with itself, and the seed data.
 - `src/lib/bookingForm.test.js`: the booking form's field checks (missing fields, a time that has passed, end before start, capacity), filling the form from the address, and turning a booking into form values and back, and the nearest free stretch offered when a time clashes.
@@ -151,6 +151,20 @@ Then open the address Vite prints (http://localhost:5173/csc443-project/).
 
 `npm run build` makes the production files in `dist/`. `npm run preview` serves that build locally.
 
+### Run the API
+
+Copy `server/.env.example` to `server/.env` and fill it in. `MONGODB_URI` is the Atlas connection string, `JWT_SECRET` any long random string that signs sign-in tokens, `SEED_PASSWORD` the demo accounts' password (seed only). `CLIENT_ORIGIN` (the front-end origins CORS allows) and `PORT` are optional.
+
+```bash
+cd server
+npm install
+npm run seed   # fills the database with the Phase 1 data
+npm run dev    # http://localhost:3000, restarts when a file changes
+npm test       # the API tests, on a throwaway in-memory MongoDB
+```
+
+Render deploys the API from `render.yaml` (Render > New > Blueprint); `MONGODB_URI` is pasted in Render's dashboard.
+
 ## How we work with Git
 
 - `main` always runs. Nobody pushes broken code to it.
@@ -168,6 +182,46 @@ git add src/pages/RoomsPage.jsx src/App.jsx
 git commit -m "Add the rooms list with its search kept in the URL"
 git push -u origin rooms-list
 ```
+
+## API
+
+Phase 2 puts an Express API with MongoDB Atlas (through Mongoose) under the same front end. It lives in `server/`.
+
+**Base URL:** `https://<render-service>.onrender.com` (added here once the Render service is live). Locally: `http://localhost:3000`.
+
+Every answer is JSON. An error is `{ "error": "a sentence the screen can show", "problems": [{ "rule", "message" }] }`; `problems` is there when a field or a house rule failed, with the same `rule` names as `checkHouseRules` on the front end (`overlap`, `max-length`, `one-per-day`, `out-of-service`, or `field` with a `field` name).
+
+**Tokens.** Routes marked "token" need the header `Authorization: Bearer <token>`. The token is a JWT signed with `JWT_SECRET`, with the user's id in `sub`: `jwt.sign({ sub: user.id }, process.env.JWT_SECRET, { expiresIn: '7d' })`. `server/src/middleware/auth.js` (`requireAuth`) checks it and puts the id on `req.userId`.
+
+**Status codes we use.** 200 OK; 201 created; 400 the request itself is wrong (a missing or bad field, a booking over 2 hours, invalid JSON); 401 no token, or a token that is forged or expired ("who are you?" failed); 403 a valid token, but the record belongs to someone else ("are you allowed?" failed); 404 no such record or path; 409 the request clashes with what is already stored (overlap, one booking a day, a room out of service, cancelling twice).
+
+### Bookings (Andrew)
+
+| Method and path | Token | Request | Answer | Status codes |
+| --- | --- | --- | --- | --- |
+| `GET /api/bookings` | no | Optional query: `roomId`, `userId`, `from` and `to` (ISO dates; keeps bookings that overlap that window) | Array of bookings, earliest first | 200, 400 (bad date) |
+| `GET /api/bookings/:id` | no | | One booking | 200, 404 |
+| `POST /api/bookings` | yes | `{ roomId, start, end, attendees, purpose }`; `start` and `end` are ISO dates. The owner is always the user in the token; a `userId` or `status` in the body is ignored | The new booking | 201, 400, 401, 409 |
+| `PATCH /api/bookings/:id` | yes, owner | Any of `{ roomId, start, end, attendees, purpose }` | The changed booking | 200, 400, 401, 403, 404, 409 (already started, ended or cancelled, or a house rule) |
+| `DELETE /api/bookings/:id` | yes, owner | | The booking with `status: "cancelled"` (kept, so History can show it) | 200, 401, 403, 404, 409 (already cancelled or ended) |
+
+A booking: `{ id, roomId, userId, start, end, attendees, purpose, status, createdAt, updatedAt }`, `status` being `confirmed`, `cancelled` or `completed`.
+
+`GET /api/health` answers `{ "ok": true }` (Render uses it to check the service is up).
+
+**The house rules run on the server.** POST and PATCH call the same `checkHouseRules` from `src/lib/bookingRules.js` that the form uses, with the room loaded from MongoDB, so the browser warns early and the API has the final word. **Two requests at the same moment** (two people, the last free slot) run inside a MongoDB transaction that first bumps a `lock` counter on the room and on the user. MongoDB lets only one of two transactions that write the same document commit; the other retries, sees the new booking and gets a 409. `server/test/bookings.test.js` sends both requests at once and expects exactly one 201 and one 409.
+
+## Database schema
+
+MongoDB Atlas, three collections, defined with Mongoose in `server/src/models/`. Ids are strings (`u1`, `r3`, `b12`, or a generated id for new records), so the Phase 1 seed and every link in the front end keep working.
+
+| Collection | Fields | Relationships |
+| --- | --- | --- |
+| `users` | `name`, `email` (unique, lower case), `studentId`, `passwordHash` (bcrypt, never sent out), `lock` | a user has many bookings |
+| `rooms` | `name`, `building`, `floor`, `capacity`, `amenities`, `status` (`open` or `out-of-service`), `photo`, `lock` | a room has many bookings |
+| `bookings` | `roomId` (ref `Room`), `userId` (ref `User`, the owner), `start`, `end`, `attendees`, `purpose`, `status`, timestamps | a booking points at one room and one user |
+
+Indexes on `bookings`: `{ roomId, start }` and `{ userId, start }`, the two lookups the house rules make. `npm run seed --prefix server` empties the three collections and writes Phase 1's 12 rooms, 8 users (one shared demo password, hashed) and 48 bookings, with days counted from the day it runs.
 
 ## Deployment
 
