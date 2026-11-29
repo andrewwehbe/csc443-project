@@ -70,7 +70,7 @@ Each member owns two surfaces (a surface is a screen with its own route). We fol
 | --- | --- | --- |
 | Njteh Balian | 01 Today (`/`), 02 Availability (`/availability`) | `src/pages/HomePage.jsx`, `src/lib/today.js` and its test, `src/pages/AvailabilityPage.jsx`, `src/lib/availabilityFilters.js` and its test |
 | Elio El Koussa | 03 Room detail (`/rooms/:roomId`), 04 The floor (`/rooms`) | `src/pages/RoomPage.jsx`, `src/lib/roomDetail.js` and its test, `src/pages/FloorPage.jsx`, `src/lib/floor.js` and its test. Also the shared day timeline and room status words (see Shared code) |
-| Andrew Wehbe | 05 Book a room (`/bookings/new`, and `/bookings/:bookingId/edit` to change a saved booking), 06 My bookings (`/my-bookings`). Phase 2: the API server and the bookings API | `src/pages/NewBookingPage.jsx`, `src/pages/EditBookingPage.jsx`, `src/pages/MyBookingsPage.jsx`, `src/components/BookingForm.jsx`, `src/components/Field.jsx`, `src/lib/bookingForm.js` and its test, `src/lib/buttons.js`, `src/hooks/useUnsavedChangesWarning.js`. Phase 2: `server/src/app.js`, `server/src/index.js`, `server/src/middleware/errors.js`, `server/src/middleware/auth.js`, `server/src/models/` (Booking, Room, User), `server/src/routes/bookings.js`, `server/src/seed.js`, `server/test/bookings.test.js`, `render.yaml` |
+| Andrew Wehbe | 05 Book a room (`/bookings/new`, and `/bookings/:bookingId/edit` to change a saved booking), 06 My bookings (`/my-bookings`). Phase 2: the API server and the bookings API | `src/pages/NewBookingPage.jsx`, `src/pages/EditBookingPage.jsx`, `src/pages/MyBookingsPage.jsx`, `src/components/BookingForm.jsx`, `src/components/Field.jsx`, `src/lib/bookingForm.js` and its test, `src/lib/buttons.js`, `src/hooks/useUnsavedChangesWarning.js`. Phase 2: `server/src/app.js`, `server/src/index.js`, `server/src/middleware/errors.js`, `server/src/middleware/auth.js`, `server/src/models/` (Booking, Room, User), `server/src/routes/bookings.js`, `server/src/routes/users.js`, `server/src/seed.js`, `server/test/` (helpers, bookings, users), `render.yaml`, `src/lib/api.js` and its test, `src/hooks/useApiRequest.js` |
 | Marc Hebbo | 07 History (`/my-bookings/history`), 08 Sign in and register (`/sign-in`, `/register`) | `src/pages/HistoryPage.jsx`, `src/pages/SignInPage.jsx`, `src/pages/RegisterPage.jsx`, `src/components/AuthStage.jsx` |
 
 Shared files: `src/main.jsx` (router), `src/App.jsx` (routes), `src/components/Layout.jsx` (the Ghurfa header and footer around every screen; as in the pack, Today and Book a room light the Availability link, History lights My bookings, and below `md` the links hide). Andrew also wrote the shared code listed below.
@@ -135,6 +135,8 @@ Everything below is used by several surfaces. Change it only after telling the t
 - `src/lib/availabilityFilters.test.js`: Availability's filters read from and written to the address (date, capacity, amenities; a bad value falls back), capacity as a minimum or exact, every ticked amenity required, and days moving across month and year ends.
 - `src/lib/today.test.js`: Today's opening hours, which rooms are free right now (a booking ending this minute no longer counts), the two-hour and whole-day windows cut to 08:00-22:00, which rooms each list shows (your own booking keeps a room on your list only), and the headline in words.
 - `src/lib/floor.test.js`: The floor's list of floors, the floor read from the address (a missing or bad one opens the first floor), the rooms on a floor, and its title and room count.
+- `src/lib/api.test.js`: the API helper sends the token only when signed in, sends bodies as JSON, turns an error answer into an `ApiError` with the server's sentence and house-rule problems, forgets the session on a 401, and reports a lost connection as status 0.
+- `server/test/bookings.test.js` and `server/test/users.test.js` (`npm run test:server`): the API on a throwaway MongoDB, sharing the set-up in `server/test/helpers.js`. They cover 401 and 403, every house rule with its status code, two requests at the same moment, private user fields, and 409 for an email already registered.
 
 ## Run it locally
 
@@ -211,9 +213,37 @@ Every answer is JSON. An error is `{ "error": "a sentence the screen can show", 
 
 A booking: `{ id, roomId, userId, start, end, attendees, purpose, status, createdAt, updatedAt }`, `status` being `confirmed`, `cancelled` or `completed`.
 
+### Users (shared)
+
+| Method and path | Token | Request | Answer | Status codes |
+| --- | --- | --- | --- | --- |
+| `GET /api/users` | no | | Array of `{ id, name }`, sorted by name. Email, student ID and the password hash stay private | 200 |
+| `GET /api/users/:id` | no | | One `{ id, name }` | 200, 404 |
+
+Screens use these to show who holds a booking. Registering an email that already has an account answers 409 "An account with this email already exists." (the error handler turns MongoDB's duplicate-key error into it).
+
 `GET /api/health` answers `{ "ok": true }` (Render uses it to check the service is up).
 
 **The house rules run on the server.** POST and PATCH call the same `checkHouseRules` from `src/lib/bookingRules.js` that the form uses, with the room loaded from MongoDB, so the browser warns early and the API has the final word. **Two requests at the same moment** (two people, the last free slot) run inside a MongoDB transaction that first bumps a `lock` counter on the room and on the user. MongoDB lets only one of two transactions that write the same document commit; the other retries, sees the new booking and gets a 409. `server/test/bookings.test.js` sends both requests at once and expects exactly one 201 and one 409.
+
+### Adding your part (Phase 2)
+
+Each member builds their own routes and switches their own screens to the API. The shared pieces are ready:
+
+**On the server**
+1. Write your router in `server/src/routes/` (copy the shape of `bookings.js` or `users.js`) and mount it with one line in `server/src/app.js`, where the comment shows `/api/auth` and `/api/rooms`.
+2. Models: `User`, `Room` and `Booking` are in `server/src/models/`. `User.passwordHash` is hidden from every query; login asks for it with `User.findOne({ email }).select('+passwordHash')`.
+3. Protect a route with `requireAuth` from `server/src/middleware/auth.js`; the signed-in user's id is then `req.userId`. Login must sign the token exactly as in **Tokens** above.
+4. Errors: `throw new HttpError(404, 'A sentence the screen can show.')` from `server/src/middleware/errors.js`. Express 5 sends it to the error handler, which answers `{ error }` as JSON.
+5. Tests: add `server/test/<yours>.test.js`. Call `useTestApi()` from `server/test/helpers.js` at the top, then `call('GET', '/api/rooms')` or `call('POST', '/api/bookings', { user: 'u1', body })`. It runs on a throwaway in-memory MongoDB, never Atlas. `npm test` in `server/` runs every test file.
+
+**On the front end**
+1. Call the API only through `api()` from `src/lib/api.js`. It adds the address and the sign-in token, and throws an `ApiError` whose `message` you can show and whose `problems` are the same `[{ rule, message }]` list the forms already display (`toProblems(err)`).
+2. A screen that loads data on open swaps one line: `useSimulatedRequest(rooms, simulation)` becomes `useApiRequest('/api/rooms', simulation)` from `src/hooks/useApiRequest.js`. The return value is the same `{ status, data, retry }`, and the demo bar's Slow, Empty and Error modes still work.
+3. Sign-in: the login route answers `{ token, user }`; the sign-in screen stores it with `saveSession({ token, user })` and sign-out calls `clearSession()`. `getSession()` reads it back after a page reload. A 401 from the API clears it by itself.
+4. By default the front end talks to the live API on Render. To use your own API on `localhost:3000`, copy `.env.example` to `.env` at the repository root and restart `npm run dev`.
+
+Until a screen is switched over it keeps the Phase 1 data from `src/data/`, so the app works the whole time.
 
 ## Database schema
 
