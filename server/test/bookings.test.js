@@ -1,47 +1,15 @@
-import { after, before, beforeEach, describe, test } from 'node:test';
+import { beforeEach, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import jwt from 'jsonwebtoken';
-import mongoose from 'mongoose';
-import { MongoMemoryReplSet } from 'mongodb-memory-server';
-import { createApp } from '../src/app.js';
 import Booking from '../src/models/Booking.js';
 import Room from '../src/models/Room.js';
 import User from '../src/models/User.js';
+import { call, day, tokenFor, useTestApi } from './helpers.js';
 
-// Runs the real app against a throwaway MongoDB (a replica set, because the booking routes use transactions).
-process.env.NODE_ENV = 'test';
-process.env.JWT_SECRET = 'test-secret';
-
-let mongo;
-let server;
-let base;
-
-const tokenFor = (userId, options = { expiresIn: '1h' }) => jwt.sign({ sub: userId }, process.env.JWT_SECRET, options);
-const day = (offset, hh) => { const d = new Date(); d.setDate(d.getDate() + offset); d.setHours(hh, 0, 0, 0); return d.toISOString(); };
-
-async function call(method, path, { user, token, body, raw } = {}) {
-  const headers = { 'Content-Type': 'application/json' };
-  if (user) headers.Authorization = `Bearer ${tokenFor(user)}`;
-  if (token) headers.Authorization = `Bearer ${token}`;
-  const res = await fetch(base + path, { method, headers, body: raw ?? (body && JSON.stringify(body)) });
-  return { status: res.status, body: await res.json() };
-}
+// Runs the real app against a throwaway in-memory MongoDB (see helpers.js).
+useTestApi();
 
 const newBooking = (overrides = {}) => ({ roomId: 'r1', start: day(2, 10), end: day(2, 11), attendees: 3, purpose: 'Group study', ...overrides });
-
-before(async () => {
-  mongo = await MongoMemoryReplSet.create({ replSet: { count: 1, storageEngine: 'wiredTiger' } });
-  await mongoose.connect(mongo.getUri());
-  await Promise.all([Booking.init(), Room.init(), User.init()]);   // create collections before any transaction
-  server = createApp().listen(0);
-  base = `http://localhost:${server.address().port}`;
-});
-
-after(async () => {
-  server.close();
-  await mongoose.disconnect();
-  await mongo.stop();
-});
 
 beforeEach(async () => {
   await Promise.all([Booking.deleteMany({}), Room.deleteMany({}), User.deleteMany({})]);

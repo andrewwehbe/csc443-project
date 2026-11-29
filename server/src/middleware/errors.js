@@ -24,6 +24,11 @@ export function errorHandler(err, req, res, next) {
   if (err.type === 'entity.parse.failed') {
     status = 400;
     message = 'The request body is not valid JSON.';
+  } else if (err.code === 11000) {
+    // A unique index refused a second copy, for example registering an email that already has an account.
+    const field = Object.keys(err.keyValue ?? err.keyPattern ?? {})[0];
+    status = 409;
+    message = field === 'email' ? 'An account with this email already exists. Sign in instead.' : `That ${field ?? 'value'} is already taken.`;
   } else if (err.name === 'ValidationError' || err.name === 'CastError') {
     status = 400;
     message = Object.values(err.errors ?? {})[0]?.message ?? 'A field has the wrong type.';
