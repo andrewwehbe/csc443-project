@@ -1,9 +1,11 @@
 import { Link, useSearchParams } from 'react-router';
-import { useSimulatedRequest } from '../hooks/useSimulatedRequest.js';
-import { floorParams, floorsOf, floorTitle, readFloor, roomCount, roomsOnFloor } from '../lib/floor.js';
+import { useApiRequest } from '../hooks/useApiRequest.js';
+import { mergeRequests } from '../lib/requestState.js';
+import { dayRange, floorParams, floorsOf, floorTitle, readFloor, roomCount, roomsOnFloor } from '../lib/floor.js';
 import { floorName } from '../lib/roomDetail.js';
 import { roomStatus, statusChipClass } from '../lib/roomStatus.js';
 import { dateKey } from '../lib/time.js';
+import { buttonClass } from '../lib/buttons.js';
 import DayTimeline from '../components/DayTimeline.jsx';
 import LoadingState from '../components/states/LoadingState.jsx';
 import EmptyState from '../components/states/EmptyState.jsx';
@@ -12,12 +14,26 @@ import ErrorState from '../components/states/ErrorState.jsx';
 // Surface: The floor, at /rooms (design pack 04-building.html). Owner: Elio El Koussa.
 // One floor at a time: every room on it, with today's status and timeline. Each card opens the room.
 // The chosen floor lives in the address (?building=main&floor=2), so it can be shared and survives a reload.
+//
+// Data (Phase 2): two requests to the API, shown as one state.
+//   GET /api/rooms                        every room, so the picker can list every floor
+//   GET /api/bookings?from=...&to=...     every booking that touches today, for the status chips and timelines
+// The floor itself is chosen here, from the address, by the same floor.js helpers as in Phase 1.
 
-export default function FloorPage({ rooms, bookings, currentUser, simulation }) {
+export default function FloorPage({ currentUser, simulation }) {
   const [searchParams] = useSearchParams();
-  const chosen = readFloor(searchParams, rooms);
-  const { status, data, retry } = useSimulatedRequest(roomsOnFloor(rooms, chosen), simulation);
-  const title = floorTitle(chosen);
+  const today = new URLSearchParams(dayRange());
+  const roomsRequest = useApiRequest('/api/rooms', simulation);
+  const todayRequest = useApiRequest(`/api/bookings?${today}`, simulation);
+  // Any request failed: error. Else any still loading: loading. Else the rooms decide empty or ready
+  // (a day with no bookings is still a floor of rooms).
+  const { status, error, retry } = mergeRequests(roomsRequest, todayRequest);
+
+  const rooms = roomsRequest.data ?? [];
+  const bookings = todayRequest.data ?? [];
+  const chosen = readFloor(searchParams, rooms);   // undefined until the rooms have arrived
+  const data = chosen ? roomsOnFloor(rooms, chosen) : [];
+  const title = chosen ? floorTitle(chosen) : 'Study rooms';
 
   return (
     <div>
@@ -27,15 +43,19 @@ export default function FloorPage({ rooms, bookings, currentUser, simulation }) 
       </nav>
       <h1 className="mt-4 font-display text-4xl font-semibold tracking-tight text-ink">{title}</h1>
 
-      <FloorPicker rooms={rooms} chosen={chosen} />
+      {chosen && <FloorPicker rooms={rooms} chosen={chosen} />}
 
       <div className="mt-7">
         {status === 'loading' && <LoadingState label="Loading the rooms on this floor" />}
-        {status === 'error' && <ErrorState message="We could not load the rooms on this floor." onRetry={retry} />}
+        {status === 'error' && (
+          <ErrorState title="We could not load the rooms on this floor" message={error?.message} onRetry={retry} />
+        )}
+        {/* Empty: the API answered with no rooms at all, so there is no floor to pick either. */}
         {status === 'empty' && (
           <EmptyState
-            title="No rooms on this floor"
-            message="There are no bookable rooms here right now. Pick another floor above."
+            title="No rooms to show"
+            message="The library has no study rooms listed right now. Try again later, or check today's availability."
+            action={<Link to="/availability" className={buttonClass('secondary', 'small')}>See availability</Link>}
           />
         )}
         {status === 'ready' && (
