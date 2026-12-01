@@ -1,10 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { AMENITIES } from '../data/rooms.js';
-import { useSimulatedRequest } from '../hooks/useSimulatedRequest.js';
+import { useApiRequest } from '../hooks/useApiRequest.js';
 import {
   digitsOnly,
-  filterRooms,
   filtersToParams,
   formatLongDay,
   parseCapacity,
@@ -124,11 +123,14 @@ function MatchToggle({ exact, onChange }) {
 }
 
 // Surface: 02 Availability, at /availability. Owner: Njteh Balian.
-export default function AvailabilityPage({ rooms, bookings, currentUser, simulation }) {
+export default function AvailabilityPage({ currentUser, simulation }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const filters = readFilters(searchParams);
-  const { status, data, retry } = useSimulatedRequest(rooms, simulation);
-  const matches = status === 'ready' ? filterRooms(data, filters) : [];
+  // The address's filters are the request: a new filter is a new path, which the hook loads by itself.
+  const { status, data, error, retry } = useApiRequest(`/api/availability?${filtersToParams(filters)}`, simulation);
+  // The server already filtered. Its answer is one object, so 'ready' can still hold no room: the empty
+  // state below checks the list itself.
+  const matches = status === 'ready' ? data.rooms : [];
   const filtered = filters.capacity > 0 || filters.amenities.length > 0;
 
   // replace: Back leaves the page instead of undoing one filter at a time.
@@ -154,8 +156,8 @@ export default function AvailabilityPage({ rooms, bookings, currentUser, simulat
   } else if (status === 'error') {
     content = (
       <ErrorState
-        title="The bookings would not load"
-        message="The server did not answer. This usually passes in a moment."
+        title="The rooms would not load"
+        message={error.message}
         onRetry={retry}
       />
     );
@@ -172,7 +174,7 @@ export default function AvailabilityPage({ rooms, bookings, currentUser, simulat
       <>
         <ul className="space-y-3">
           {matches.map((room) => (
-            <RoomRow key={room.id} room={room} bookings={bookings} date={filters.date} currentUser={currentUser} />
+            <RoomRow key={room.id} room={room} bookings={data.bookings} date={filters.date} currentUser={currentUser} />
           ))}
         </ul>
         <TimelineLegend />
