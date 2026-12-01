@@ -69,7 +69,7 @@ Each member owns two surfaces (a surface is a screen with its own route). We fol
 | Member | Surfaces (routes) | Files |
 | --- | --- | --- |
 | Njteh Balian | 01 Today (`/`), 02 Availability (`/availability`) | `src/pages/HomePage.jsx`, `src/lib/today.js` and its test, `src/pages/AvailabilityPage.jsx`, `src/lib/availabilityFilters.js` and its test |
-| Elio El Koussa | 03 Room detail (`/rooms/:roomId`), 04 The floor (`/rooms`) | `src/pages/RoomPage.jsx`, `src/lib/roomDetail.js` and its test, `src/pages/FloorPage.jsx`, `src/lib/floor.js` and its test. Also the shared day timeline and room status words (see Shared code) |
+| Elio El Koussa | 03 Room detail (`/rooms/:roomId`), 04 The floor (`/rooms`) | `src/pages/RoomPage.jsx`, `src/lib/roomDetail.js` and its test, `src/pages/FloorPage.jsx`, `src/lib/floor.js` and its test. Also the shared day timeline and room status words (see Shared code). Phase 2: the rooms API, `server/src/routes/rooms.js` and `server/test/rooms.test.js` |
 | Andrew Wehbe | 05 Book a room (`/bookings/new`, and `/bookings/:bookingId/edit` to change a saved booking), 06 My bookings (`/my-bookings`). Phase 2: the API server and the bookings API | `src/pages/NewBookingPage.jsx`, `src/pages/EditBookingPage.jsx`, `src/pages/MyBookingsPage.jsx`, `src/components/BookingForm.jsx`, `src/components/Field.jsx`, `src/lib/bookingForm.js` and its test, `src/lib/buttons.js`, `src/hooks/useUnsavedChangesWarning.js`. Phase 2: `server/src/app.js`, `server/src/index.js`, `server/src/middleware/errors.js`, `server/src/middleware/auth.js`, `server/src/models/` (Booking, Room, User), `server/src/routes/bookings.js`, `server/src/routes/users.js`, `server/src/seed.js`, `server/test/` (helpers, bookings, users), `render.yaml`, `src/lib/api.js` and its test, `src/hooks/useApiRequest.js`, `src/lib/requestState.js` and its test, `PHASE2.md` |
 | Marc Hebbo | 07 History (`/my-bookings/history`), 08 Sign in and register (`/sign-in`, `/register`) | `src/pages/HistoryPage.jsx`, `src/pages/SignInPage.jsx`, `src/pages/RegisterPage.jsx`, `src/components/AuthStage.jsx` |
 
@@ -213,6 +213,17 @@ Every answer is JSON. An error is `{ "error": "a sentence the screen can show", 
 | `DELETE /api/bookings/:id` | yes, owner | | The booking with `status: "cancelled"` (kept, so History can show it) | 200, 401, 403, 404, 409 (already cancelled or ended) |
 
 A booking: `{ id, roomId, userId, start, end, attendees, purpose, status, createdAt, updatedAt }`, `status` being `confirmed`, `cancelled` or `completed`.
+
+### Rooms (Elio)
+
+| Method and path | Token | Request | Answer | Status codes |
+| --- | --- | --- | --- | --- |
+| `GET /api/rooms` | no | Optional query: `building` (for example `Main Library`) and `floor` (a whole number) | Array of rooms, sorted by building, then floor, then name | 200, 400 (`floor` is not a whole number) |
+| `GET /api/rooms/:id` | no | | One room | 200, 404 |
+
+A room: `{ id, name, building, floor, capacity, amenities, status, photo }`, `status` being `open` or `out-of-service`.
+
+**Rooms are read-only through the API on purpose.** They belong to the library and are seeded, no user owns a room, so there is no "is this mine?" for them; the entity users own and fully create, change and cancel is the booking. That is why neither route needs a token, and why there is no POST, PATCH or DELETE on `/api/rooms`.
 
 ### Users (shared)
 
