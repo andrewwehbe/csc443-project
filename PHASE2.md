@@ -73,7 +73,24 @@ Order: **Marc's login first** (target Wed 2 Dec), because every Cancel, Book and
     - Your endpoints: a table under the README's **API** section, same columns as the Bookings table (method and path, token, request, answer, status codes).
     - Your row in "Who owns what": add every new file.
     - One entry in **Problems we hit** (README): a real problem you hit and how you got past it. The brief calls this the most interesting section, so be honest.
-11. **Exam prep, before you call it done:** ask Claude to walk you through your main flow file by file (for example "I click Sign in: what runs, in which file, in what order, until the screen changes?"), and be able to answer "why a 401 here and not a 403?" for your routes.
+11. **Keep the task board current.** See **Task board** below.
+12. **Exam prep, before you call it done:** ask Claude to walk you through your main flow file by file (for example "I click Sign in: what runs, in which file, in what order, until the screen changes?"), and be able to answer "why a 401 here and not a 403?" for your routes.
+
+## Task board (Notion)
+
+https://app.notion.com/p/4126e9c213f381ae9809f71196ff3f54
+
+**Why we have it:** it is the team's one list of what is done and what is left, by person, so nobody has to read every pull request to know where the project stands. The repo says *how* to do each part; the board says *where each part is*. One card = one branch = one pull request.
+
+**What it holds:** a Tasks database with a card per piece of work. Each card has an Owner (Elio, Andrew, Njteh, Marc), a Status (To Do, In Progress, In Review, Done), an Epic (Phase 2 work uses **Phase 2**), a Priority, a Type (Story for a screen, Task otherwise), and for screens the Screen and Route.
+
+**Every AI assistant working on this repo (Claude or another) keeps it current, as part of the work:**
+
+1. Before starting, find the card for the work and move it to **In Progress**. If there is none, add one with the fields above.
+2. When the pull request is open, move the card to **In Review** and write the PR number in it.
+3. When the PR is merged into `main` (and its checks passed), move it to **Done**.
+4. Only move the cards of the member you are working for, unless they ask otherwise. Never mark something Done that is not merged.
+5. No Notion access in this session? Tell the person which cards to move, and to what, at the end of your answer.
 
 ---
 
