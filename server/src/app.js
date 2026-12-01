@@ -3,6 +3,7 @@ import cors from 'cors';
 import morgan from 'morgan';
 import bookingsRouter from './routes/bookings.js';
 import usersRouter from './routes/users.js';
+import roomsRouter from './routes/rooms.js';
 import { errorHandler, notFound } from './middleware/errors.js';
 
 // The library's opening hours and the house-rule messages ("booked from 10:00 to 12:00") are Beirut time,
@@ -27,7 +28,7 @@ export function createApp() {
   app.use('/api/users', usersRouter);
   // Teammates mount their routers here, one line each, for example:
   //   app.use('/api/auth', authRouter);    // Marc: POST /register, POST /login
-  //   app.use('/api/rooms', roomsRouter);  // Elio: GET /, GET /:id
+  app.use('/api/rooms', roomsRouter);
 
   app.use(notFound);       // nothing above answered: 404 as JSON
   app.use(errorHandler);   // every error ends here
