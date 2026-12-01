@@ -1,7 +1,7 @@
 // Run with: npm test
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildingSlug, floorParams, floorsOf, floorTitle, readFloor, roomCount, roomsOnFloor } from './floor.js';
+import { buildingSlug, dayRange, floorParams, floorsOf, floorTitle, readFloor, roomCount, roomsOnFloor } from './floor.js';
 import { rooms } from '../data/rooms.js';
 
 const params = (query) => new URLSearchParams(query);
@@ -48,4 +48,16 @@ test('the floor title and room count read as words', () => {
   assert.equal(roomCount(1), 'One room');
   assert.equal(roomCount(3), 'Three rooms');
   assert.equal(roomCount(0), 'No rooms');
+});
+
+test("today's window runs from local midnight to the next midnight, the same all day", () => {
+  const morning = dayRange(new Date(2026, 11, 3, 9, 15));
+  assert.deepEqual(morning, {
+    from: new Date(2026, 11, 3).toISOString(),
+    to: new Date(2026, 11, 4).toISOString(),
+  });
+  // Later the same day: the same window, so the screen's request address does not change.
+  assert.deepEqual(dayRange(new Date(2026, 11, 3, 21, 59)), morning);
+  // Month and year ends roll over.
+  assert.equal(dayRange(new Date(2026, 11, 31, 12)).to, new Date(2027, 0, 1).toISOString());
 });

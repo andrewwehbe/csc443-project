@@ -42,6 +42,16 @@ export function floorTitle({ building, floor }) {
   return `${building}, ${floorName(floor)}`;
 }
 
+// Today as the API's from/to window: local midnight to the next midnight, as ISO strings.
+// The screen asks GET /api/bookings?from=...&to=... with it, so it gets every booking that touches today.
+// Both ends are whole midnights, so the address stays the same all day and the request is not repeated
+// on every re-render.
+export function dayRange(now = new Date()) {
+  const start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const end = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+  return { from: start.toISOString(), to: end.toISOString() };
+}
+
 // 'Three rooms' / 'One room'
 export function roomCount(n) {
   return `${COUNT[n] ?? n} ${n === 1 ? 'room' : 'rooms'}`;
