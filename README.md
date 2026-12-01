@@ -4,7 +4,7 @@ CSC443 Web Programming, Fall 2026, Section 31. Phase 1 (front end) is submitted 
 
 **Live site:** https://andrewwehbe.github.io/csc443-project/
 
-**Task board:** [CSC443 Study Room Booking – Project board](https://app.notion.com/p/4126e9c213f381ae9809f71196ff3f54) (Notion). One card = one branch = one pull request.
+**Task board:** [CSC443 Study Room Booking – Project board](https://app.notion.com/p/4126e9c213f381ae9809f71196ff3f54) (Notion). One card = one branch = one pull request. Every AI assistant working on the repo keeps it current (see **Task board** in `PHASE2.md`, and `CLAUDE.md`).
 
 ## Team
 
