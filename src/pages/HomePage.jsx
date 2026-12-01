@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
-import { useSimulatedRequest } from '../hooks/useSimulatedRequest.js';
+import { useApiRequest } from '../hooks/useApiRequest.js';
 import { headline, isFreeNow, openingState, roomsToShow } from '../lib/today.js';
 import { roomStatus, statusChipClass } from '../lib/roomStatus.js';
 import { MAX_MINUTES } from '../lib/bookingRules.js';
@@ -14,8 +14,8 @@ import ErrorState from '../components/states/ErrorState.jsx';
 
 // Surface: 01 Today, at / (design pack 01-today.html). Owner: Njteh Balian.
 // What is free right now, the rooms you can still get today, and the three house rules.
-// It is also the example of the pattern every data screen follows: get the data, pass it through
-// useSimulatedRequest, then render one of the four states (loading, error, empty, the data).
+// It follows the pattern every data screen follows: load the data with useApiRequest, then render one
+// of the four states (loading, error, empty, the data).
 // The list's span lives in the address (/?show=day), so Back and a reload keep it.
 
 const RULES = [
@@ -39,24 +39,29 @@ function useNow() {
   return now;
 }
 
-export default function HomePage({ rooms, bookings, currentUser, simulation }) {
+export default function HomePage({ currentUser, simulation }) {
   const [searchParams] = useSearchParams();
   const span = searchParams.get('show') === 'day' ? 'day' : 'soon';
   const now = useNow();
   const today = dateKey(now);
-  const { status, data, retry } = useSimulatedRequest(rooms, simulation);
+  // Every room with today's bookings. The path holds the date, so at midnight it asks for the new day.
+  const request = useApiRequest(`/api/availability?date=${today}`, simulation);
+  // The answer is one object, so the hook says 'ready' even when it holds no room: that is the empty state.
+  const status = request.status === 'ready' && request.data.rooms.length === 0 ? 'empty' : request.status;
+  const { rooms, bookings } = status === 'ready' ? request.data : { rooms: [], bookings: [] };
 
+  // "Free right now" depends on the clock, so it is worked out here on every render, not by the server.
   // Until the rooms arrive the heading asks the question; once they do, it answers it.
   const [lead, rest] =
-    status === 'ready' ? headline(data.filter((room) => isFreeNow(room, bookings, now)).length, now) : ['Which rooms are free', 'right now?'];
-  const shown = status === 'ready' ? roomsToShow(data, bookings, span, currentUser, now) : [];
+    status === 'ready' ? headline(rooms.filter((room) => isFreeNow(room, bookings, now)).length, now) : ['Which rooms are free', 'right now?'];
+  const shown = status === 'ready' ? roomsToShow(rooms, bookings, span, currentUser, now) : [];
 
   let content;
   if (status === 'loading') {
     content = <LoadingState label="Loading today's rooms" />;
   } else if (status === 'error') {
     content = (
-      <ErrorState title="Today’s bookings would not load" message="The server did not answer. This usually passes in a moment." onRetry={retry} />
+      <ErrorState title="Today’s bookings would not load" message={request.error.message} onRetry={request.retry} />
     );
   } else if (status === 'empty') {
     content = <EmptyState title="No rooms to show" message="The library has not listed any study rooms yet." />;
