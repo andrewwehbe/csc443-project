@@ -18,6 +18,14 @@ export function weekDays(offset, now = new Date()) {
   );
 }
 
+// The API's from/to window for those seven days: Monday 00:00 to the next Monday 00:00, as ISO strings.
+// The screen asks GET /api/bookings?roomId=...&from=...&to=... with it, so it gets exactly the bookings
+// the week's timelines draw.
+export function weekRange(days) {
+  const [y, m, d] = days[days.length - 1].split('-').map(Number);
+  return { from: new Date(`${days[0]}T00:00`).toISOString(), to: new Date(y, m - 1, d + 1).toISOString() };
+}
+
 // 'This week', 'Next week', 'Last week', or 'Week of Mon 16 Nov'.
 export function weekTitle(offset, days) {
   if (offset === 0) return 'This week';

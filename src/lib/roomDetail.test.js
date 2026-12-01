@@ -1,7 +1,7 @@
 // Run with: npm test
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { dayLabel, floorName, nextOwnBooking, parseWeek, weekDays, weekTitle, whenPhrase } from './roomDetail.js';
+import { dayLabel, floorName, nextOwnBooking, parseWeek, weekDays, weekRange, weekTitle, whenPhrase } from './roomDetail.js';
 import { toISO } from './time.js';
 
 // A fixed "now" (Wednesday 11 November 2026, 13:30) so the tests do not depend on the clock.
@@ -29,6 +29,15 @@ test('a week runs Monday to Sunday around today', () => {
 
 test('on a Sunday the week still starts the Monday before', () => {
   assert.equal(weekDays(0, new Date(2026, 10, 15, 9, 0))[0], '2026-11-09');
+});
+
+test("the week's window runs from Monday 00:00 to the next Monday 00:00", () => {
+  assert.deepEqual(weekRange(weekDays(0, now)), {
+    from: new Date(2026, 10, 9).toISOString(),
+    to: new Date(2026, 10, 16).toISOString(),
+  });
+  // A week across a month end still ends on the Monday after.
+  assert.equal(weekRange(weekDays(3, now)).to, new Date(2026, 11, 7).toISOString());
 });
 
 test('weeks and days read like the pack', () => {
