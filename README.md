@@ -300,4 +300,44 @@ Each member adds the real problems they hit in Phase 2, with what fixed them.
 
 ## Screenshots
 
-_To be added._
+Taken at 1440 px wide on 1 December 2026, signed in as the demo user Lara Haddad. The Phase 1 demo bar is still at the top; retake these once the Phase 2 clean-up removes it (headless Chrome: `chrome --headless=new --window-size=1440,1000 --virtual-time-budget=15000 --screenshot=docs/screenshots/<name>.png <url>` with `npm run dev` running).
+
+**01 Today**
+
+![01 Today](docs/screenshots/01-today.png)
+
+**02 Availability**
+
+![02 Availability](docs/screenshots/02-availability.png)
+
+**03 Room detail**
+
+![03 Room detail](docs/screenshots/03-room-detail.png)
+
+**04 The floor**
+
+![04 The floor](docs/screenshots/04-the-floor.png)
+
+**05 Book a room**
+
+![05 Book a room](docs/screenshots/05-book-a-room.png)
+
+**Edit booking**
+
+![Edit booking](docs/screenshots/05b-edit-booking.png)
+
+**06 My bookings**
+
+![06 My bookings](docs/screenshots/06-my-bookings.png)
+
+**07 History**
+
+![07 History](docs/screenshots/07-history.png)
+
+**08 Sign in**
+
+![08 Sign in](docs/screenshots/08-sign-in.png)
+
+**08 Register**
+
+![08 Register](docs/screenshots/08b-register.png)
