@@ -6,8 +6,9 @@ function parseDay(day) {
   return new Date(year, month - 1, date);
 }
 
-// Date rolls impossible days forward (31 Feb becomes March), so check nothing moved.
-function isDay(value) {
+// A real 'YYYY-MM-DD' day. Date rolls impossible days forward (31 Feb becomes March), so check nothing moved.
+// The API uses it too, to refuse a bad ?date= with a 400.
+export function isDay(value) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const [, month, date] = value.split('-').map(Number);
   const parsed = parseDay(value);

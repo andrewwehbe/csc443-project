@@ -68,7 +68,7 @@ Each member owns two surfaces (a surface is a screen with its own route). We fol
 
 | Member | Surfaces (routes) | Files |
 | --- | --- | --- |
-| Njteh Balian | 01 Today (`/`), 02 Availability (`/availability`) | `src/pages/HomePage.jsx`, `src/lib/today.js` and its test, `src/pages/AvailabilityPage.jsx`, `src/lib/availabilityFilters.js` and its test |
+| Njteh Balian | 01 Today (`/`), 02 Availability (`/availability`) | `src/pages/HomePage.jsx`, `src/lib/today.js` and its test, `src/pages/AvailabilityPage.jsx`, `src/lib/availabilityFilters.js` and its test. Phase 2: the availability API, `server/src/routes/availability.js` and `server/test/availability.test.js` |
 | Elio El Koussa | 03 Room detail (`/rooms/:roomId`), 04 The floor (`/rooms`) | `src/pages/RoomPage.jsx`, `src/lib/roomDetail.js` and its test, `src/pages/FloorPage.jsx`, `src/lib/floor.js` and its test. Also the shared day timeline and room status words (see Shared code). Phase 2: the rooms API, `server/src/routes/rooms.js` and `server/test/rooms.test.js` |
 | Andrew Wehbe | 05 Book a room (`/bookings/new`, and `/bookings/:bookingId/edit` to change a saved booking), 06 My bookings (`/my-bookings`). Phase 2: the API server and the bookings API | `src/pages/NewBookingPage.jsx`, `src/pages/EditBookingPage.jsx`, `src/pages/MyBookingsPage.jsx`, `src/components/BookingForm.jsx`, `src/components/Field.jsx`, `src/lib/bookingForm.js` and its test, `src/lib/buttons.js`, `src/hooks/useUnsavedChangesWarning.js`. Phase 2: `server/src/app.js`, `server/src/index.js`, `server/src/middleware/errors.js`, `server/src/middleware/auth.js`, `server/src/models/` (Booking, Room, User), `server/src/routes/bookings.js`, `server/src/routes/users.js`, `server/src/seed.js`, `server/test/` (helpers, bookings, users), `render.yaml`, `src/lib/api.js` and its test, `src/hooks/useApiRequest.js`, `src/lib/requestState.js` and its test, `PHASE2.md` |
 | Marc Hebbo | 07 History (`/my-bookings/history`), 08 Sign in and register (`/sign-in`, `/register`) | `src/pages/HistoryPage.jsx`, `src/pages/SignInPage.jsx`, `src/pages/RegisterPage.jsx`, `src/components/AuthStage.jsx` |
@@ -224,6 +224,14 @@ A booking: `{ id, roomId, userId, start, end, attendees, purpose, status, create
 A room: `{ id, name, building, floor, capacity, amenities, status, photo }`, `status` being `open` or `out-of-service`.
 
 **Rooms are read-only through the API on purpose.** They belong to the library and are seeded, no user owns a room, so there is no "is this mine?" for them; the entity users own and fully create, change and cancel is the booking. That is why neither route needs a token, and why there is no POST, PATCH or DELETE on `/api/rooms`.
+
+### Availability (Njteh)
+
+| Method and path | Token | Request | Answer | Status codes |
+| --- | --- | --- | --- | --- |
+| `GET /api/availability` | no | Query: `date` (required, `YYYY-MM-DD`); optional `capacity` (a whole number of people), `match=exact` (that size exactly, instead of at least), `amenity` (repeat it: `amenity=whiteboard&amenity=screen`, a room needs every one). The same query the Availability screen keeps in its address | `{ date, rooms, bookings }`: the rooms that fit the filters, sorted like `/api/rooms`, and every booking of those rooms that overlaps that day, earliest first, cancelled ones included | 200 (also when no room fits: empty lists), 400 (date missing or not a real day, capacity not a whole number from 1) |
+
+The day runs from midnight to midnight, Beirut time. The filters are the screen's own `filterRooms` from `src/lib/availabilityFilters.js`, so the screen and the API always agree on which rooms fit. Today asks the same route for today's date. No token, like `GET /api/bookings`: anyone may see what is free before signing in, and the screens ask `isOwner` to mark the signed-in user's own bookings.
 
 ### Users (shared)
 
