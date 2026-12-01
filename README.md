@@ -71,7 +71,7 @@ Each member owns two surfaces (a surface is a screen with its own route). We fol
 | Njteh Balian | 01 Today (`/`), 02 Availability (`/availability`) | `src/pages/HomePage.jsx`, `src/lib/today.js` and its test, `src/pages/AvailabilityPage.jsx`, `src/lib/availabilityFilters.js` and its test. Phase 2: the availability API, `server/src/routes/availability.js` and `server/test/availability.test.js` |
 | Elio El Koussa | 03 Room detail (`/rooms/:roomId`), 04 The floor (`/rooms`) | `src/pages/RoomPage.jsx`, `src/lib/roomDetail.js` and its test, `src/pages/FloorPage.jsx`, `src/lib/floor.js` and its test. Also the shared day timeline and room status words (see Shared code). Phase 2: the rooms API, `server/src/routes/rooms.js` and `server/test/rooms.test.js` |
 | Andrew Wehbe | 05 Book a room (`/bookings/new`, and `/bookings/:bookingId/edit` to change a saved booking), 06 My bookings (`/my-bookings`). Phase 2: the API server and the bookings API | `src/pages/NewBookingPage.jsx`, `src/pages/EditBookingPage.jsx`, `src/pages/MyBookingsPage.jsx`, `src/components/BookingForm.jsx`, `src/components/Field.jsx`, `src/lib/bookingForm.js` and its test, `src/lib/buttons.js`, `src/hooks/useUnsavedChangesWarning.js`. Phase 2: `server/src/app.js`, `server/src/index.js`, `server/src/middleware/errors.js`, `server/src/middleware/auth.js`, `server/src/models/` (Booking, Room, User), `server/src/routes/bookings.js`, `server/src/routes/users.js`, `server/src/seed.js`, `server/test/` (helpers, bookings, users), `render.yaml`, `src/lib/api.js` and its test, `src/hooks/useApiRequest.js`, `src/lib/requestState.js` and its test, `PHASE2.md` |
-| Marc Hebbo | 07 History (`/my-bookings/history`), 08 Sign in and register (`/sign-in`, `/register`) | `src/pages/HistoryPage.jsx`, `src/pages/SignInPage.jsx`, `src/pages/RegisterPage.jsx`, `src/components/AuthStage.jsx`. Phase 2: `server/src/routes/auth.js`, `server/test/auth.test.js` |
+| Marc Hebbo | 07 History (`/my-bookings/history`), 08 Sign in and register (`/sign-in`, `/register`) | `src/pages/HistoryPage.jsx`, `src/pages/SignInPage.jsx`, `src/pages/RegisterPage.jsx`, `src/components/AuthStage.jsx` |
 
 Shared files: `src/main.jsx` (router), `src/App.jsx` (routes), `src/components/Layout.jsx` (the Ghurfa header and footer around every screen; as in the pack, Today and Book a room light the Availability link, History lights My bookings, and below `md` the links hide). Andrew also wrote the shared code listed below.
 
@@ -233,12 +233,6 @@ A room: `{ id, name, building, floor, capacity, amenities, status, photo }`, `st
 
 The day runs from midnight to midnight, Beirut time. The filters are the screen's own `filterRooms` from `src/lib/availabilityFilters.js`, so the screen and the API always agree on which rooms fit. Today asks the same route for today's date. No token, like `GET /api/bookings`: anyone may see what is free before signing in, and the screens ask `isOwner` to mark the signed-in user's own bookings.
 
-### Accounts (Marc)
-
-| Method and path | Token | Request | Answer | Status codes |
-| --- | --- | --- | --- | --- |
-| `POST /api/auth/register` | no | `{ name, email, studentId, password }` | `{ token, user }` | 201, 400 (invalid or missing field), 409 (email already registered) |
-
 ### Users (shared)
 
 | Method and path | Token | Request | Answer | Status codes |
@@ -295,8 +289,6 @@ Two settings make the app work on GitHub Pages:
 ## Problems we hit and how we got past them
 
 Each member adds the real problems they hit in Phase 2, with what fixed them.
-
-- **A real account alongside the demo user menu (Marc).** The old menu could switch the displayed user while a different user's real token remained saved. Fix: remove the demo user menu, keep its Data control, and use a header sign-out button to clear the session.
 
 - **Two requests for the last slot at the same moment (Andrew).** Checking the house rules and then saving leaves a gap: two requests can both pass the check before either saves. A MongoDB transaction around check and save does not close it on its own, because the two transactions insert different new documents and never collide. Fix: each booking transaction first bumps a `lock` counter on the room and on the user, so two requests for the same room (or the same person) write the same document; MongoDB commits one and makes the other retry, and the retry sees the first booking and answers 409. The test fires both requests together and expects exactly one 201 and one 409.
 - **The server's clock is not Beirut's (Andrew).** Render runs in UTC, so "booked from 10:00 to 12:00" messages and the seed's 09:00 would come out two hours off. Fix: the API sets `process.env.TZ = 'Asia/Beirut'` before anything else.

@@ -3,7 +3,6 @@ import cors from 'cors';
 import morgan from 'morgan';
 import bookingsRouter from './routes/bookings.js';
 import usersRouter from './routes/users.js';
-import authRouter from './routes/auth.js';
 import roomsRouter from './routes/rooms.js';
 import availabilityRouter from './routes/availability.js';
 import { errorHandler, notFound } from './middleware/errors.js';
@@ -28,7 +27,8 @@ export function createApp() {
   app.get('/api/health', (req, res) => res.json({ ok: true }));
   app.use('/api/bookings', bookingsRouter);
   app.use('/api/users', usersRouter);
-  app.use('/api/auth', authRouter);
+  // Teammates mount their routers here, one line each, for example:
+  //   app.use('/api/auth', authRouter);    // Marc: POST /register, POST /login
   app.use('/api/rooms', roomsRouter);
   app.use('/api/availability', availabilityRouter);
 

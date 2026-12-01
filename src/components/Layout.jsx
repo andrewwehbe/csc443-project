@@ -1,4 +1,4 @@
-import { Link, Outlet, useLocation, useNavigate } from 'react-router';
+import { Link, Outlet, useLocation } from 'react-router';
 import { buttonClass } from '../lib/buttons.js';
 import DemoBar from './DemoBar.jsx';
 
@@ -21,15 +21,17 @@ const initials = (name) => name.split(' ').map((word) => word[0]).join('').slice
 
 // The persistent shell: the demo bar, header and footer stay, the page inside <Outlet /> changes with the route.
 // The header follows the design pack: below md the links hide, below sm the Book a room button hides too.
-export default function Layout({ currentUser, onSignOut, simulation, onSimulationChange }) {
+export default function Layout({ users, currentUser, onUserChange, simulation, onSimulationChange }) {
   const { pathname } = useLocation();
-  const navigate = useNavigate();
   const current = section(pathname);
   const fullBleed = pathname === '/sign-in' || pathname === '/register';
 
   return (
     <div className="flex min-h-screen flex-col">
       <DemoBar
+        users={users}
+        currentUser={currentUser}
+        onUserChange={onUserChange}
         simulation={simulation}
         onSimulationChange={onSimulationChange}
       />
@@ -56,10 +58,10 @@ export default function Layout({ currentUser, onSignOut, simulation, onSimulatio
           {/* The wrapper hides it: on the button itself, inline-flex would win over hidden. */}
           <span className="hidden sm:block"><Link to="/bookings/new" className={buttonClass('primary', 'small')}>Book a room</Link></span>
           {currentUser ? (
-            <><span title={currentUser.name} className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-brand-800 font-display text-[11px] font-semibold text-paper">
+            <span title={currentUser.name} className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-brand-800 font-display text-[11px] font-semibold text-paper">
               <span aria-hidden="true">{initials(currentUser.name)}</span>
               <span className="sr-only">Signed in as {currentUser.name}</span>
-            </span><button type="button" className={buttonClass('secondary', 'small')} onClick={() => { onSignOut(); navigate('/'); }}>Sign out</button></>
+            </span>
           ) : (
             <Link to="/sign-in" className={buttonClass('secondary', 'small')}>Sign in</Link>
           )}

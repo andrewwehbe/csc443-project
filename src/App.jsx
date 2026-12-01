@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Routes, Route } from 'react-router';
 import Layout from './components/Layout.jsx';
 import HomePage from './pages/HomePage.jsx';
@@ -15,27 +15,20 @@ import RegisterPage from './pages/RegisterPage.jsx';
 import { rooms } from './data/rooms.js';
 import { users } from './data/users.js';
 import { useBookings } from './hooks/useBookings.js';
-import { clearSession, getSession, onSignedOut, saveSession } from './lib/api.js';
 
 // App owns the state that several screens share: who is signed in, the bookings, and the demo data mode.
 // Each screen receives what it needs as props. One <Route> per surface; Layout wraps them all.
 export default function App() {
-  const [currentUser, setCurrentUser] = useState(() => getSession()?.user ?? null);
+  const [userList, setUserList] = useState(users);
+  const [currentUser, setCurrentUser] = useState(users[0]);
   const [simulation, setSimulation] = useState('normal');
   const { bookings, addBooking, updateBooking, cancelBooking } = useBookings(currentUser);
 
-  const shared = { rooms, users, bookings, currentUser, simulation };
+  const shared = { rooms, users: userList, bookings, currentUser, simulation };
 
-  useEffect(() => onSignedOut(() => setCurrentUser(null)), []);
-
-  function signIn({ token, user }) {
-    saveSession({ token, user });
+  function registerUser(user) {
+    setUserList((current) => [...current, user]);
     setCurrentUser(user);
-  }
-
-  function signOut() {
-    clearSession();
-    setCurrentUser(null);
   }
 
   return (
@@ -43,8 +36,9 @@ export default function App() {
       <Route
         element={
           <Layout
+            users={userList}
             currentUser={currentUser}
-            onSignOut={signOut}
+            onUserChange={setCurrentUser}
             simulation={simulation}
             onSimulationChange={setSimulation}
           />
@@ -57,8 +51,8 @@ export default function App() {
         <Route path="my-bookings" element={<MyBookingsPage {...shared} cancelBooking={cancelBooking} />} />
         {/* 07 History and 08 Sign in / register */}
         <Route path="my-bookings/history" element={<HistoryPage {...shared} />} />
-        <Route path="sign-in" element={<SignInPage users={users} onUserChange={(user) => { clearSession(); setCurrentUser(user); }} />} />
-        <Route path="register" element={<RegisterPage onSignIn={signIn} />} />
+        <Route path="sign-in" element={<SignInPage users={userList} onUserChange={setCurrentUser} />} />
+        <Route path="register" element={<RegisterPage users={userList} onRegister={registerUser} />} />
         {/* Elio: Room detail and The floor */}
         <Route path="rooms" element={<FloorPage {...shared} />} />
         <Route path="rooms/:roomId" element={<RoomPage {...shared} cancelBooking={cancelBooking} />} />
