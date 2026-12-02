@@ -1,5 +1,6 @@
 import { Link, Outlet, useLocation, useNavigate } from 'react-router';
 import { buttonClass } from '../lib/buttons.js';
+import DemoBar from './DemoBar.jsx';
 
 const links = [
   { to: '/availability', label: 'Availability' },
@@ -18,9 +19,9 @@ function section(pathname) {
 
 const initials = (name) => name.split(' ').map((word) => word[0]).join('').slice(0, 2).toUpperCase();   // 'LH'
 
-// The persistent shell: the header and footer stay, the page inside <Outlet /> changes with the route.
+// The persistent shell: the demo bar, header and footer stay, the page inside <Outlet /> changes with the route.
 // The header follows the design pack: below md the links hide, below sm the Book a room button hides too.
-export default function Layout({ currentUser, onSignOut }) {
+export default function Layout({ currentUser, onSignOut, simulation, onSimulationChange }) {
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const current = section(pathname);
@@ -28,6 +29,11 @@ export default function Layout({ currentUser, onSignOut }) {
 
   return (
     <div className="flex min-h-screen flex-col">
+      <DemoBar
+        simulation={simulation}
+        onSimulationChange={onSimulationChange}
+      />
+
       <header className="border-b border-ink/15 bg-paper">
         <div className="mx-auto flex max-w-6xl items-end gap-7 px-4 pb-3 pt-4">
           <Link to="/" className="flex items-baseline gap-2.5">
