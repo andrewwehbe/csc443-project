@@ -1,7 +1,7 @@
 // A screen that needs two requests (say the room and its week of bookings) shows one state for both:
 //
-//   const room = useApiRequest(`/api/rooms/${roomId}`);
-//   const week = useApiRequest(`/api/bookings?roomId=${roomId}&from=${from}&to=${to}`);
+//   const room = useApiRequest(`/api/rooms/${roomId}`, simulation);
+//   const week = useApiRequest(`/api/bookings?roomId=${roomId}&from=${from}&to=${to}`, simulation);
 //   const { status, error, retry } = mergeRequests(room, week);
 //   // then room.data and week.data once status is 'ready'
 //
