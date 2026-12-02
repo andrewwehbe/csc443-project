@@ -1,39 +1,45 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import AuthStage, { AuthField } from '../components/AuthStage.jsx';
+import { api } from '../lib/api.js';
 
 // Surface: 08 Sign in, at /sign-in.
-// A known demo email and any password signs that student in.
-export default function SignInPage({ users, onUserChange }) {
+export default function SignInPage({ onSignIn }) {
   const navigate = useNavigate();
   const [form, setForm] = useState({ email: '', password: '' });
   const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
 
   function handleChange(e) {
     setForm({ ...form, [e.target.name]: e.target.value });
     setError('');
   }
 
-  function handleSubmit(e) {
+  async function handleSubmit(e) {
     e.preventDefault();
+    if (saving) return;
     const email = form.email.trim();
     if (!email || !form.password) {
       setError('Enter your email and password.');
       return;
     }
-    const user = users.find((u) => u.email.toLowerCase() === email.toLowerCase());
-    if (!user) {
-      setError('No account uses that email.');
-      return;
+    setSaving(true);
+    setError('');
+    try {
+      const session = await api('/api/auth/login', { method: 'POST', body: { email, password: form.password } });
+      onSignIn(session);
+      navigate('/my-bookings');
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSaving(false);
     }
-    onUserChange(user);
-    navigate('/my-bookings');
   }
 
   return (
     <AuthStage
       title="Sign in"
-      hint="Use a demo email. Any password works in Phase 1."
+      hint="Sign in to manage your bookings."
       links={<><Link to="/register">Register</Link><Link to="/">Back to today</Link></>}
     >
       <form noValidate onSubmit={handleSubmit} autoComplete="off">
@@ -42,7 +48,7 @@ export default function SignInPage({ users, onUserChange }) {
         {error && <p id="sign-in-error" className="error" role="alert">{error}</p>}
         <div className="submit">
           <div className="drop" />
-          <button type="submit">Sign in</button>
+          <button type="submit" disabled={saving}>{saving ? 'Signing in…' : 'Sign in'}</button>
         </div>
       </form>
     </AuthStage>

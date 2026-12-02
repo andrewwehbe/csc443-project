@@ -1,5 +1,5 @@
 import { Link } from 'react-router';
-import { useSimulatedRequest } from '../hooks/useSimulatedRequest.js';
+import { useApiRequest } from '../hooks/useApiRequest.js';
 import { isOwner } from '../lib/ownership.js';
 import { effectiveStatus } from '../lib/bookingRules.js';
 import { statusChipClass } from '../lib/roomStatus.js';
@@ -19,14 +19,17 @@ function statusWord(booking, now) {
 
 // Surface: 07 History, at /my-bookings/history. The History tab of My bookings.
 // Past bookings of the signed-in user: ended ones count as completed, cancelled ones stay cancelled.
-export default function HistoryPage({ rooms, bookings, currentUser, simulation }) {
+export default function HistoryPage({ rooms, currentUser, simulation }) {
   const now = new Date();
-  const mine = bookings.filter((b) => isOwner(b, currentUser));
+  const { status, data, error, retry } = useApiRequest(
+    currentUser ? `/api/bookings?userId=${encodeURIComponent(currentUser.id)}` : null,
+    simulation
+  );
+  const mine = (data ?? []).filter((b) => isOwner(b, currentUser));
   const upcomingCount = mine.filter((b) => b.status === 'confirmed' && new Date(b.end) > now).length;
   const past = mine
     .filter((b) => b.status === 'cancelled' || effectiveStatus(b, now) === 'completed')
     .sort((a, b) => new Date(b.start) - new Date(a.start));
-  const { status, data, retry } = useSimulatedRequest(past, simulation);
 
   let content;
   if (currentUser === null) {
@@ -34,8 +37,8 @@ export default function HistoryPage({ rooms, bookings, currentUser, simulation }
   } else if (status === 'loading') {
     content = <LoadingState label="Loading your history" rows={2} />;
   } else if (status === 'error') {
-    content = <ErrorState title="Your history would not load" message="The server did not answer. This usually passes in a moment." onRetry={retry} />;
-  } else if (status === 'empty') {
+    content = <ErrorState title="Your history would not load" message={error?.message} onRetry={retry} />;
+  } else if (status === 'empty' || past.length === 0) {
     content = <EmptyState title="No past bookings" message="Rooms you have used, and bookings you cancel, appear here." />;
   } else {
     content = (
@@ -87,6 +90,7 @@ export default function HistoryPage({ rooms, bookings, currentUser, simulation }
           .history-item.is-cancelled .history-day::after { border-color: var(--color-line); }
           .history-card {
             border: 1px solid var(--color-line);
+            border-radius: 0.75rem;
             background: var(--color-surface);
             padding: 0.9rem 1.15rem;
             transition: transform 0.2s ease, border-color 0.2s ease;
@@ -111,7 +115,7 @@ export default function HistoryPage({ rooms, bookings, currentUser, simulation }
           }
         `}</style>
         <ol className="history-list">
-          {data.map((booking, index) => {
+          {past.map((booking, index) => {
             const room = rooms.find((r) => r.id === booking.roomId);
             const { word, tone } = statusWord(booking, now);
             const cancelled = word === 'Cancelled';
@@ -120,7 +124,7 @@ export default function HistoryPage({ rooms, bookings, currentUser, simulation }
                 <span className="history-day">{dayName(booking.start)}</span>
                 <article className="history-card">
                   <div className="flex flex-wrap items-start justify-between gap-3">
-                    <Link to={`/rooms/${room.id}`} className={`font-display text-lg font-semibold tracking-tight hover:underline ${cancelled ? 'text-muted line-through' : 'text-ink'}`}>{room.name}</Link>
+                    <Link to={`/rooms/${booking.roomId}`} className={`font-display text-lg font-semibold tracking-tight hover:underline ${cancelled ? 'text-muted line-through' : 'text-ink'}`}>{room?.name ?? 'Room'}</Link>
                     <span className={statusChipClass(tone)}>{word}</span>
                   </div>
                   <p className="mt-1 text-xs text-muted">{formatTime(booking.start)} – {formatTime(booking.end)} · {booking.purpose}</p>
@@ -137,14 +141,17 @@ export default function HistoryPage({ rooms, bookings, currentUser, simulation }
   return (
     <section>
       <h1 className="font-display text-4xl font-semibold tracking-tight text-ink">My bookings</h1>
-      <nav className="mt-6 flex gap-8 border-b border-line" aria-label="My bookings">
-        <Link to="/my-bookings" className="border-b-2 border-transparent pb-2.5 font-display text-sm text-muted hover:text-ink">
-          Upcoming <span className="ml-1.5 border border-line px-1.5 font-mono text-[10px] tabular-nums">{upcomingCount}</span>
-        </Link>
-        <Link to="/my-bookings/history" aria-current="page" className="border-b-2 border-accent-500 pb-2.5 font-display text-sm font-semibold text-ink">
-          History <span className="ml-1.5 border border-line px-1.5 font-mono text-[10px] tabular-nums">{past.length}</span>
-        </Link>
-      </nav>
+      {/* No tabs while signed out: the counts would be zeros over a sign-in prompt. */}
+      {currentUser && (
+        <nav className="mt-6 flex gap-8 border-b border-line" aria-label="My bookings">
+          <Link to="/my-bookings" className="border-b-2 border-transparent pb-2.5 font-display text-sm text-muted hover:text-ink">
+            Upcoming <span className="ml-1.5 rounded border border-line px-1.5 font-mono text-[10px] tabular-nums">{upcomingCount}</span>
+          </Link>
+          <Link to="/my-bookings/history" aria-current="page" className="border-b-2 border-accent-500 pb-2.5 font-display text-sm font-semibold text-ink">
+            History <span className="ml-1.5 rounded border border-line px-1.5 font-mono text-[10px] tabular-nums">{past.length}</span>
+          </Link>
+        </nav>
+      )}
       <div className="mt-5">{content}</div>
     </section>
   );
