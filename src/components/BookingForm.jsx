@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { checkHouseRules } from '../lib/bookingRules.js';
+import { toProblems } from '../lib/api.js';
 import { formToDraft, nearestFreeSlot, validateForm } from '../lib/bookingForm.js';
 import { whenPhrase } from '../lib/roomDetail.js';
 import { formatDate, formatTime } from '../lib/time.js';
@@ -14,18 +15,22 @@ const inputClass =
 
 // The form behind New booking and Edit booking (design pack 05). Every keystroke updates `form`, React
 // re-renders, and the fields and the house rules are checked again, so a clash shows before submit.
-// onSave is addBooking or updateBooking from useBookings; onSaved runs after a successful save.
+// The same rules run here (fast feedback) and on the server (the authority).
+// onSave sends the booking to the API and returns a promise of the saved booking (POST for a new booking,
+// PATCH for a change); onSaved runs after the server said yes. If the server says no (a 409 because someone
+// took the slot a second ago, a 401 because the sign-in expired), its sentence shows above the button.
 export default function BookingForm({ rooms, bookings, currentUser, initialForm, bookingId, submitLabel, onSave, onSaved }) {
   const [form, setForm] = useState(initialForm);
   const [touched, setTouched] = useState({});          // fields the user has changed
   const [submitted, setSubmitted] = useState(false);   // after a submit attempt, every error shows
   const [saveError, setSaveError] = useState('');
+  const [saving, setSaving] = useState(false);         // true while the request is on its way
 
   const room = rooms.find((r) => r.id === form.roomId);
   const errors = validateForm(form, rooms);
   const timesOk = !errors.roomId && !errors.date && !errors.start && !errors.end;
   const draft = timesOk ? { ...formToDraft(form), id: bookingId, userId: currentUser.id } : null;
-  const problems = draft ? checkHouseRules(draft, bookings) : [];
+  const problems = draft ? checkHouseRules(draft, bookings, new Date(), room) : [];
   const messageFor = (rule) => problems.find((p) => p.rule === rule)?.message;
   // The booking a rule points at: the one the time clashes with, or the user's other booking that day.
   const bookingFor = (rule) => bookings.find((b) => b.id === problems.find((p) => p.rule === rule)?.bookingId);
@@ -53,15 +58,22 @@ export default function BookingForm({ rooms, bookings, currentUser, initialForm,
     setSaveError('');
   }
 
-  function handleSubmit(e) {
+  async function handleSubmit(e) {
     e.preventDefault();
     setSubmitted(true);
     const firstError = Object.keys(errors)[0];
     if (firstError) document.getElementById(firstError).focus();
-    if (blocked) return;   // the fields and the panels already say what is wrong
-    const result = onSave(formToDraft(form));
-    if (result.ok) onSaved(result.booking);
-    else setSaveError(result.problems[0].message);
+    if (blocked || saving) return;   // the fields and the panels already say what is wrong; one request at a time
+    setSaving(true);
+    setSaveError('');
+    try {
+      const saved = await onSave(formToDraft(form));
+      setSaving(false);
+      onSaved(saved);
+    } catch (err) {
+      setSaving(false);
+      setSaveError(toProblems(err)[0].message);
+    }
   }
 
   // The room's day from the shared timeline, the chosen time drawn on top (red when it clashes).
@@ -132,7 +144,9 @@ export default function BookingForm({ rooms, bookings, currentUser, initialForm,
       {saveError && <p role="alert" className="text-sm font-medium text-red-700">{saveError}</p>}
       {/* aria-disabled, not disabled: the button stays focusable, and pressing it shows every error. */}
       <div className="flex flex-wrap items-center gap-3 border-t border-line pt-5">
-        <button type="submit" aria-disabled={blocked} className={`${buttonClass('primary')} ${blocked ? 'opacity-50' : ''}`}>{submitLabel}</button>
+        <button type="submit" aria-disabled={blocked || saving} className={`${buttonClass('primary')} ${blocked || saving ? 'opacity-50' : ''}`}>
+          {saving ? 'Saving…' : submitLabel}
+        </button>
         <Link to="/my-bookings" className={buttonClass('quiet')}>Cancel</Link>
         <span className="flex-1" />
         {blocked && (clash || submitted) && <span className="text-xs font-medium text-red-700">{clash ? 'Resolve the clash to continue' : 'Fix what is marked to continue'}</span>}
