@@ -54,9 +54,9 @@ The professor's design pack for Topic 02 is the spec: 8 screens in plain HTML an
 
 ## Who is looking, and the four data states
 
-Every screen that shows data handles **loading, empty, error and data**. None is ever a blank screen. Phase 1 has no server, so the dark **demo bar** at the top of every page fakes the request. Its "Data" menu forces Normal, Slow (loading), Empty or Error.
+Every screen that shows data handles **loading, empty, error and data**. None is ever a blank screen. Since Phase 2 every state is real: **loading** is the request on its way (the free Render server can take about a minute to wake up), **error** is a failed request with the server's sentence and a Try again button, **empty** is an empty answer or a 404, and **data** is the answer. Every action that sends something (book, change, cancel, sign in) says it is in progress ("Saving…", "Cancelling…"), then that it worked, or why it failed. (Phase 1 faked these states with a demo bar; it is gone.)
 
-**Who you are changes what you see.** The demo bar's "Signed in as" menu switches between the demo users and "Nobody (signed out)". Screens ask `isOwner(booking, currentUser)` for each booking, so all three variants are reachable:
+**Who you are changes what you see.** Register an account (or sign in with one of the seeded demo accounts), or stay signed out. Screens ask `isOwner(booking, currentUser)` for each booking, so all three variants are reachable (and the server asks the same question again before any change, answering 403 to anyone but the owner):
 
 - **the owner** of a booking sees it as "yours", with Change the time and Cancel;
 - **another signed-in student** sees the same time as booked, with no name, and can book a free slot;
@@ -70,7 +70,7 @@ Each member owns two surfaces (a surface is a screen with its own route). We fol
 | --- | --- | --- |
 | Njteh Balian | 01 Today (`/`), 02 Availability (`/availability`) | `src/pages/HomePage.jsx`, `src/lib/today.js` and its test, `src/pages/AvailabilityPage.jsx`, `src/lib/availabilityFilters.js` and its test. Phase 2: the availability API, `server/src/routes/availability.js` and `server/test/availability.test.js` |
 | Elio El Koussa | 03 Room detail (`/rooms/:roomId`), 04 The floor (`/rooms`) | `src/pages/RoomPage.jsx`, `src/lib/roomDetail.js` and its test, `src/pages/FloorPage.jsx`, `src/lib/floor.js` and its test. Also the shared day timeline and room status words (see Shared code). Phase 2: the rooms API, `server/src/routes/rooms.js` and `server/test/rooms.test.js` |
-| Andrew Wehbe | 05 Book a room (`/bookings/new`, and `/bookings/:bookingId/edit` to change a saved booking), 06 My bookings (`/my-bookings`). Phase 2: the API server and the bookings API | `src/pages/NewBookingPage.jsx`, `src/pages/EditBookingPage.jsx`, `src/pages/MyBookingsPage.jsx`, `src/components/BookingForm.jsx`, `src/components/Field.jsx`, `src/lib/bookingForm.js` and its test, `src/lib/buttons.js`, `src/hooks/useUnsavedChangesWarning.js`. Phase 2: `server/src/app.js`, `server/src/index.js`, `server/src/middleware/errors.js`, `server/src/middleware/auth.js`, `server/src/models/` (Booking, Room, User), `server/src/routes/bookings.js`, `server/src/routes/users.js`, `server/src/seed.js`, `server/test/` (helpers, bookings, users), `render.yaml`, `src/lib/api.js` and its test, `src/hooks/useApiRequest.js`, `src/lib/requestState.js` and its test, `PHASE2.md` |
+| Andrew Wehbe | 05 Book a room (`/bookings/new`, and `/bookings/:bookingId/edit` to change a saved booking), 06 My bookings (`/my-bookings`). Phase 2: the API server and the bookings API | `src/pages/NewBookingPage.jsx`, `src/pages/EditBookingPage.jsx`, `src/pages/MyBookingsPage.jsx`, `src/components/BookingForm.jsx`, `src/components/Field.jsx`, `src/lib/bookingForm.js` and its test, `src/lib/buttons.js`, `src/hooks/useUnsavedChangesWarning.js`. Phase 2: `server/src/app.js`, `server/src/index.js`, `server/src/middleware/errors.js`, `server/src/middleware/auth.js`, `server/src/models/` (Booking, Room, User), `server/src/routes/bookings.js`, `server/src/routes/users.js`, `server/src/seed.js`, `server/test/` (helpers, bookings, users), `render.yaml`, `src/lib/api.js` and its test, `src/hooks/useApiRequest.js`, `src/lib/requestState.js` and its test, `src/lib/myBookings.js` and its test, `PHASE2.md` |
 | Marc Hebbo | 07 History (`/my-bookings/history`), 08 Sign in and register (`/sign-in`, `/register`) | `src/pages/HistoryPage.jsx`, `src/pages/SignInPage.jsx`, `src/pages/RegisterPage.jsx`, `src/components/AuthStage.jsx`. Phase 2: `server/src/routes/auth.js`, `server/test/auth.test.js` |
 
 Shared files: `src/main.jsx` (router), `src/App.jsx` (routes), `src/components/Layout.jsx` (the Ghurfa header and footer around every screen; as in the pack, Today and Book a room light the Availability link, History lights My bookings, and below `md` the links hide). Andrew also wrote the shared code listed below.
@@ -95,13 +95,13 @@ Use these paths so the screens can link to each other (a booking links to its ro
 
 **Change links.** An owner's Change button (as on My bookings and Room detail) goes to `/bookings/<id>/edit`. That page asks `isOwner` itself, so another student or someone signed out who opens the link sees a message instead of the form.
 
-## Mock data
+## Seed data
 
-Phase 1 has no server. The data lives in `src/data/` and is held in React state in `src/App.jsx`. Adding or editing a booking updates that state; reloading the page resets it. This is expected for Phase 1 (the brief forbids `localStorage`).
+Since Phase 2 every screen reads from and writes to the API, and the data lives in MongoDB Atlas. The Phase 1 mock data in `src/data/` is now only the **seed**: `npm run seed --prefix server` empties the database and loads it from these files (see Run the API). No screen imports it any more.
 
-- `src/data/users.js`: 8 demo accounts.
-- `src/data/rooms.js`: 12 rooms in two buildings. Rooms are reference data: nobody creates or edits them.
-- `src/data/bookings.js`: 48 bookings, the main entity. Their days are counted from today, so the timeline always has bookings on it whenever the app is opened. `npm test` checks that every seed booking obeys the house rules.
+- `src/data/users.js`: 8 demo accounts. The seed gives each the password in `SEED_PASSWORD`, hashed with bcrypt.
+- `src/data/rooms.js`: 12 rooms in two buildings. Rooms are reference data: nobody creates or edits them. `AMENITIES` (the amenity filter's choices) also lives here.
+- `src/data/bookings.js`: 48 bookings, the main entity. Their days are counted from the day the seed runs, so re-seed shortly before a demo. `npm test` checks that every seed booking obeys the house rules.
 - `public/rooms/*.svg`: the room pictures are drawn floor plans, not real photographs.
 
 ## Shared code (use it, don't copy it)
@@ -110,14 +110,12 @@ Everything below is used by several surfaces. Change it only after telling the t
 
 | What | File | How to use it |
 | --- | --- | --- |
-| Shared state | `src/App.jsx` | App holds `currentUser`, `bookings` and the demo data mode, and passes them to each route as props: `rooms`, `users`, `bookings`, `currentUser`, `simulation`. |
-| Changing bookings | `src/hooks/useBookings.js` | `addBooking(draft)`, `updateBooking(id, changes)`, `cancelBooking(id)`. Each returns `{ ok: true, booking }` or `{ ok: false, problems }`. They refuse anything that breaks a house rule or is not the user's own booking, so no screen can get around a rule. |
-| House rules | `src/lib/bookingRules.js` | `checkHouseRules(draft, bookings)` returns a list of `{ rule, message }` (empty = allowed). Call it while the user types to warn about a conflict before submit. `effectiveStatus(booking)` turns a confirmed booking that has ended into `completed`. |
+| Shared state | `src/App.jsx` | App holds `currentUser` (restored from the saved session and checked with `GET /api/auth/me`) and passes it to each route as a prop. Each screen loads its own data with `useApiRequest` and saves with `api()` (see API). |
+| House rules | `src/lib/bookingRules.js` | `checkHouseRules(draft, bookings, now, room)` returns a list of `{ rule, message }` (empty = allowed). Call it while the user types to warn about a conflict before submit. The API runs the same function, so the rules live in one place. `effectiveStatus(booking)` turns a confirmed booking that has ended into `completed`. |
 | "Is this mine?" | `src/lib/ownership.js` | `isOwner(booking, currentUser)`. Ask it before showing Edit or Cancel. |
 | Dates | `src/lib/time.js` | `formatTime`, `formatDate`, `formatDuration`, `dateKey`, `atTime`, plus `timeKey` and `toISO` for date and time inputs. |
 | Router | `src/main.jsx` | A data router (`createBrowserRouter`), because only a data router can hold back a route change; the booking form needs that for its unsaved-changes warning. Its single route hands every address to `App`, so pages are still added as `<Route>`s in `src/App.jsx`. |
-| The four data states | `src/hooks/useSimulatedRequest.js` + `src/components/states/` | `const { status, data, retry } = useSimulatedRequest(myData, simulation)`, then render `LoadingState`, `ErrorState` (with `onRetry={retry}`), `EmptyState` or your data. `src/pages/HomePage.jsx` shows the pattern. The three boxes are styled like the pack's states in `02-availability.html`. |
-| Demo bar | `src/components/DemoBar.jsx` | The dark bar at the top: switch who is signed in (including nobody) and force Normal, Slow, Empty or Error data. This is how the owner / other user / signed-out views and all four states are reachable in Phase 1. |
+| The four data states | `src/hooks/useApiRequest.js` + `src/components/states/` | `const { status, data, error, retry } = useApiRequest('/api/rooms')`, then render `LoadingState`, `ErrorState` (with `message={error.message}` and `onRetry={retry}`), `EmptyState` or your data. Two requests on one screen: `mergeRequests(first, second)` from `src/lib/requestState.js`. The three boxes are styled like the pack's states in `02-availability.html`. |
 | Day timeline (Elio) | `src/components/DayTimeline.jsx`, geometry in `src/lib/timeline.js` | `<DayTimeline bookings={roomBookings} date="2026-11-12" currentUser={currentUser} />` draws one room's day, 08:00 to 22:00. `bookings`: that room's bookings (only `date`'s are drawn, cancelled ones skipped; leave out the booking being edited). `currentUser`: their bookings show as "yours", nobody else's name is shown. `chosen={{ start, end }}`: a time being picked, drawn on top. `clash`: draw `chosen` in red over the booking it hits. `hours` (default on): the 08 … 21 header. `legend`: the colour key under this bar; a list with one bar per room puts `<TimelineLegend />` (also exported) once under the list instead. `label`: a name like "B-204 · Thursday" for the phone list and screen readers. Below `md` it is a list of hours; `compact` keeps the bar on phones instead, for a screen that stacks one timeline per room (Today). |
 | Buttons (Andrew) | `src/lib/buttons.js` | The pack's buttons from `components.html`: `buttonClass('primary')`, `buttonClass('secondary', 'small')`, `buttonClass('quiet')`. One primary per screen. |
 | Room status words (Elio) | `src/lib/roomStatus.js` | `roomStatus(room, bookings, date, currentUser)` returns `{ word, tone }` for a chip, e.g. `Free all day`, `Free from 15:00`, `Free until 17:00`, `Two gaps`, `Fully booked`, `Yours until 16:00`, `Out of service`; `null` for a day that is over. Only what is ahead of now counts. Draw it as `<span className={statusChipClass(status.tone)}>{status.word}</span>`. |
@@ -267,7 +265,7 @@ Each member builds their own routes and switches their own screens to the API. *
 
 **On the front end**
 1. Call the API only through `api()` from `src/lib/api.js`. It adds the address and the sign-in token, and throws an `ApiError` whose `message` you can show and whose `problems` are the same `[{ rule, message }]` list the forms already display (`toProblems(err)`).
-2. A screen that loads data on open swaps one line: `useSimulatedRequest(rooms, simulation)` becomes `useApiRequest('/api/rooms', simulation)` from `src/hooks/useApiRequest.js`. The return value is the same `{ status, data, retry }`, and the demo bar's Slow, Empty and Error modes still work. A screen with two requests shows one state with `mergeRequests(first, second)` from `src/lib/requestState.js`.
+2. A screen that loads data on open calls `useApiRequest('/api/rooms')` from `src/hooks/useApiRequest.js` and gets `{ status, data, error, retry }`. A screen with two requests shows one state with `mergeRequests(first, second)` from `src/lib/requestState.js`. (The Phase 1 demo bar and its `simulation` modes are gone: every state is now real.)
 3. Sign-in: the login route answers `{ token, user }`; the sign-in screen stores it with `saveSession({ token, user })` and sign-out calls `clearSession()`. `getSession()` reads it back after a page reload. A 401 on a saved token clears it by itself and fires `onSignedOut(callback)`, so `App.jsx` can show the signed-out view instead of breaking.
 4. By default the front end talks to the live API on Render. To use your own API on `localhost:3000`, copy `.env.example` to `.env` at the repository root and restart `npm run dev`.
 
@@ -310,7 +308,7 @@ Each member adds the real problems they hit in Phase 2, with what fixed them.
 
 ## Screenshots
 
-Taken at 1440 px wide on 1 December 2026, signed in as the demo user Lara Haddad. The Phase 1 demo bar is still at the top; retake these once the Phase 2 clean-up removes it (headless Chrome: `chrome --headless=new --window-size=1440,1000 --virtual-time-budget=15000 --screenshot=docs/screenshots/<name>.png <url>` with `npm run dev` running).
+Taken at 1440 px wide on 1 December 2026, signed in as the demo user Lara Haddad. They still show the Phase 1 demo bar at the top, which Phase 2 removed; to retake them (headless Chrome: `chrome --headless=new --window-size=1440,1000 --virtual-time-budget=15000 --screenshot=docs/screenshots/<name>.png <url>` with `npm run dev` running).
 
 **01 Today**
 
