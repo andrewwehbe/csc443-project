@@ -4,13 +4,13 @@ This file is written so that each of us can hand it to Claude (or any coding ass
 
 > I am **[your name]** on team Not_vibeCoding. Read `PHASE2.md` and `README.md` in this repo, then do my section of `PHASE2.md`, step by step. Follow the ground rules. Explain each change to me as you go so I can defend it in the exam.
 
-The deadline is **Monday 7 December 2026, 11:59 pm** (Blackboard: front-end link, API link, repo link). The team demo and the individual exams are that week. Read the Phase 2 brief (`CSC443 - Project Phase 2 - Fall 2026.pdf`) once. The exam asks you to **trace your own flow end to end** (component, state, the fetch, the route, the middleware, the authorisation check, the database query, the response, the re-render) and to **make a live change to your own code**. So build your part yourself, with Claude explaining, not for you.
+The deadline is **Monday 7 December 2026, 11:59 pm**: a reply in the course email thread, with the team in CC, giving the front-end link, the API link and the repo link. The team demo and the individual exams are that week. Read the Phase 2 brief (`CSC443 - Project Phase 2 - Fall 2026.pdf`) once. The exam asks you to **trace your own flow end to end** (component, state, the fetch, the route, the middleware, the authorisation check, the database query, the response, the re-render) and to **make a live change to your own code**. So build your part yourself, with Claude explaining, not for you.
 
-## Where things stand (29 November)
+## Where things stand (4 December)
 
 | What | Where | Status |
 | --- | --- | --- |
-| Front end | https://andrewwehbe.github.io/csc443-project/ | Live. Every screen still uses the Phase 1 mock data. |
+| Front end | https://andrewwehbe.github.io/csc443-project/ | Live. Every screen uses the API; the Phase 1 mock data and the demo bar are gone. |
 | API | https://ghurfa-api.onrender.com | Live on Render (free, Frankfurt). Redeploys by itself on every merge into `main`. |
 | Database | MongoDB Atlas, cluster `Cluster0`, database `ghurfa` | Live. Holds Phase 1's 12 rooms, 8 users and 48 bookings. |
 | Bookings API | `server/src/routes/bookings.js` | Done: list, get one, create, change, cancel, house rules on the server, 401/403/409, two requests at once. |
@@ -18,7 +18,7 @@ The deadline is **Monday 7 December 2026, 11:59 pm** (Blackboard: front-end link
 | Shared front-end layer | `src/lib/api.js`, `src/hooks/useApiRequest.js`, `src/lib/requestState.js` | Done. Use these, don't write your own `fetch`. |
 | Test set-up | `server/test/helpers.js` | Done. Copy `server/test/users.test.js` to start your own. |
 
-Demo accounts u1 to u8 (`lara.haddad@lau.edu` is u1; all emails are in `src/data/users.js`), password `ghurfa-demo-2026`. Signing in with them works once Marc's login route is merged.
+Demo accounts u1 to u8 (`lara.haddad@lau.edu` is u1; all emails are in `src/data/users.js`), password `ghurfa-demo-2026`.
 
 The API sleeps after 15 minutes without requests. The first request then takes about 50 seconds. That is normal, not a bug.
 
@@ -194,7 +194,7 @@ Tests, `server/test/availability.test.js`: a date with bookings returns them; ca
 1. **Book a room and Edit** (`NewBookingPage.jsx`, `EditBookingPage.jsx`, `BookingForm.jsx`): rooms from `/api/rooms` (after Elio's merge); the chosen room's bookings from `/api/bookings?roomId=&from=&to=` for the instant house-rule check; save with `POST /api/bookings` / `PATCH /api/bookings/:id`, showing "Saving…", then the server's `problems` through `toProblems` on a 400 or 409.
 2. **My bookings** (`MyBookingsPage.jsx`): `/api/bookings?userId=<me>`; Cancel with `DELETE /api/bookings/:id`, then retry.
 3. **Clean-up once every screen is switched**: remove `useBookings`, `useSimulatedRequest`, the mock `rooms`/`bookings` props in `App.jsx`, and the demo bar (the four states are real now).
-4. **Submission**: README final pass (API complete, schema, run both halves, member-to-files table, Problems we hit), wake the API, submit the three links on Blackboard.
+4. **Submission**: README final pass (API complete, schema, run both halves, member-to-files table, Problems we hit), wake the API, send the three links in the course email thread with the team in CC.
 
 ---
 
